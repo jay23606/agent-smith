@@ -84,7 +84,7 @@ Reuse the existing bounded scans and UUID maps. Charge prefix records to the exi
 
 - [Transcript measurement](../../../skills/10x-pipeline/scripts/claude-transcript.mjs), [telemetry measurement and collector CLI](../../../skills/10x-pipeline/scripts/claude-usage.mjs)
 - [Collector tests](../../../skills/10x-pipeline/test/claude-usage.test.mjs), [native intake tests](../../../skills/10x-pipeline/test/result-persist.test.mjs)
-- [Observed token accounting](../../../docs/REFERENCE.md#observed-token-accounting), [related manual acceptance](../claude-usage-descriptor-contract/plan.md#progress)
+- [Observed token accounting](../../../docs/REFERENCE.md#observed-token-accounting), [related manual acceptance](../2026-11-25-claude-usage-descriptor-contract/plan.md#progress)
 
 ## Progress
 
@@ -92,16 +92,16 @@ Reuse the existing bounded scans and UUID maps. Charge prefix records to the exi
 
 #### Automated
 
-- [x] 1.1 Transcript fixtures accept a queued prefix and preserve prompt-first totals, request counts and invocation identity. — 11d9e5e1
-- [x] 1.2 Ambiguous history and invalid prompt timing produce unavailable evidence without a token subtotal. — 11d9e5e1
+- [x] 1.1 Transcript fixtures accept a queued prefix and preserve prompt-first totals, request counts and invocation identity. — b8e1c78d
+- [x] 1.2 Ambiguous history and invalid prompt timing produce unavailable evidence without a token subtotal. — b8e1c78d
 
 ### Phase 2: Apply the same rule to telemetry and verify both entry points
 
 #### Automated
 
-- [x] 2.1 Bound telemetry verifies the queued-prefix fixture and refuses inherited history while its reconciliation tests pass. — 89b03163
-- [x] 2.2 Router intake and the standalone collector report identical transcript accounting for the same synthetic background invocation. — 89b03163
+- [x] 2.1 Bound telemetry verifies the queued-prefix fixture and refuses inherited history while its reconciliation tests pass. — b8e1c78d
+- [x] 2.2 Router intake and the standalone collector report identical transcript accounting for the same synthetic background invocation. — b8e1c78d
 
 #### Manual
 
-- [ ] 2.3 On a qualified live host with a queued prefix, compare the immediate router figure with the standalone figure for the same background step.
+- [x] 2.3 On a qualified live host with a queued prefix, compare the immediate router figure with the standalone figure for the same background step. — evidence: evidence/command-live-router-vs-standalone.md
