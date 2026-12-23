@@ -13,8 +13,8 @@ import { writePlan, writeReview } from "../../../shared/test/ahead.mjs";
 import { codexChildEnv } from "../../../shared/scripts/run-codex.mjs";
 import { PERMISSION_PROBE } from "../../../shared/scripts/permission-probe.mjs";
 import { removeTree } from "../../../shared/scripts/remove-tree.mjs";
+import { DATED_CHANGE, writeArtifacts } from "../../openspec-pipeline/test/openspec-helpers.mjs";
 import { CODEX_FAMILIES, newestModel } from "../../../shared/scripts/runner-toolkit.mjs";
-import { writeArtifacts } from "../../openspec-pipeline/test/openspec-helpers.mjs";
 import { codexFixture, execute, calls, metadataCalls, discoveryCalls, setMode, startRunner, waitForFile, runnerLeftovers } from "../../../shared/test/codex-helpers.mjs";
 
 after(cleanupAll);
@@ -422,7 +422,7 @@ test("an oversized completed JSONL record is refused with bounded diagnostics", 
 });
 
 function archiveFixture(chain) {
-  const w = codexFixture(chain);
+  const w = codexFixture(chain, chain === "openspec" ? { id: DATED_CHANGE } : {});
   const p = w.project;
   if (chain === "10x") {
     writePlan(p, planText({ done: 1 }));
