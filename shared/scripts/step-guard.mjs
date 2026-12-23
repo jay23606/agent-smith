@@ -3,7 +3,6 @@
 
 const MAX_INPUT_BYTES = 64 * 1024;
 const MAX_JSON_DEPTH = 64;
-const STEP_AGENT_TYPE = "agent-smith:step";
 const PUBLICATION = "Step publication belongs to the orchestrator. Leave push, GitHub calls and publication scripts to its terminal actions.";
 const PRESERVATION = "This stateless guard cannot prove preservation. Preserve working-copy, staged-only and uniquely reachable commits in a commit or ref, and leave run rollback to the router.";
 const DELETION = "Recursive deletion is forbidden. List and inspect files, unlink them one by one, then rmdir empty directories deepest first. Repository code uses removeTree.";
@@ -655,20 +654,20 @@ function resolve(words, depth = 0) {
   return found;
 }
 
-function isGuarded(agentType, hasAgentId) {
+function isGuarded(agentType, hasAgentId, stepAgent) {
   // agent_type alone can describe the main session's --agent selection.
-  return agentType === STEP_AGENT_TYPE && hasAgentId;
+  return agentType === stepAgent && hasAgentId;
 }
 
-function eventProblem(event) {
+function eventProblem(event, { stepAgent, claudeEnv }) {
   if (!event || typeof event !== "object" || Array.isArray(event)) throw new Error("Expected a hook event object.");
-  const session = process.env.AGENT_SMITH_CLAUDE_SESSION;
+  const session = process.env[claudeEnv.session];
   if (session) {
-    const expected = event.agent_id === undefined ? process.env.AGENT_SMITH_CLAUDE_AGENT : STEP_AGENT_TYPE;
-    if (event.session_id !== session || event.agent_type !== expected || expected !== STEP_AGENT_TYPE) {
+    const expected = event.agent_id === undefined ? process.env[claudeEnv.agent] : stepAgent;
+    if (event.session_id !== session || event.agent_type !== expected || expected !== stepAgent) {
       return "Headless Bash guard identity mismatch or restricted agent.";
     }
-  } else if (!isGuarded(event.agent_type, event.agent_id !== undefined)) return null;
+  } else if (!isGuarded(event.agent_type, event.agent_id !== undefined, stepAgent)) return null;
   if ((event.agent_id !== undefined && (typeof event.agent_id !== "string" || !event.agent_id.trim())) ||
       event.hook_event_name !== "PreToolUse" || event.tool_name !== "Bash" ||
       !event.tool_input || typeof event.tool_input.command !== "string" || !event.tool_input.command.trim()) {
@@ -679,7 +678,7 @@ function eventProblem(event) {
     for (const scanned of commands(command)) {
       for (const words of resolve(scanned)) {
         if (session && basename(words[0]) === "git" && ["add", "commit"].includes(gitOptions(words).sub)
-            && (event.agent_id !== undefined || process.env.AGENT_SMITH_CLAUDE_COMMIT !== "1")) {
+            && (event.agent_id !== undefined || process.env[claudeEnv.commit] !== "1")) {
           return "This step or leaf has no staging or commit permission.";
         }
         const problem = commandProblem(words);
@@ -710,10 +709,10 @@ function nextNumberPart(part, c) {
 }
 
 // Validate the whole oversized object while retaining only its top-level identity.
-function overflowIdentity() {
+function overflowIdentity(stepAgent) {
   const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
   const stack = [];
-  const textLimit = Math.max("agent_type".length, "agent_id".length, STEP_AGENT_TYPE.length);
+  const textLimit = Math.max("agent_type".length, "agent_id".length, stepAgent.length);
   let started = false;
   let topKey = null;
   let agentType = null;
@@ -763,7 +762,7 @@ function overflowIdentity() {
       escaped = true;
     } else if (c === '"') {
       if (stringKind === "key") topKey = captured === "agent_type" || captured === "agent_id" ? captured : null;
-      if (stringKind === "type") agentType = captured === STEP_AGENT_TYPE ? STEP_AGENT_TYPE : null;
+      if (stringKind === "type") agentType = captured === stepAgent ? stepAgent : null;
       stringKind = null;
     } else {
       if (c < " ") malformed();
@@ -859,12 +858,14 @@ function overflowIdentity() {
     guardedAtEnd() {
       scan(decoder.decode());
       if (!started || stack.length) malformed();
-      return isGuarded(agentType, hasAgentId);
+      return isGuarded(agentType, hasAgentId, stepAgent);
     },
   };
 }
 
-async function readEventProblem() {
+async function readEventProblem(identity) {
+  const { stepAgent, claudeEnv } = identity;
+  const session = process.env[claudeEnv.session];
   let prefix = Buffer.allocUnsafe(MAX_INPUT_BYTES);
   let size = 0;
   let overflow = null;
@@ -877,19 +878,19 @@ async function readEventProblem() {
     chunk.copy(prefix, size, 0, retained);
     size += retained;
     if (retained === chunk.length) continue;
-    if (process.env.AGENT_SMITH_CLAUDE_SESSION) throw new Error("Headless Bash hook input exceeds 64 KiB.");
-    overflow = overflowIdentity();
+    if (session) throw new Error("Headless Bash hook input exceeds 64 KiB.");
+    overflow = overflowIdentity(stepAgent);
     overflow.write(prefix);
     prefix = null;
     overflow.write(chunk.subarray(retained));
   }
   if (!overflow) {
     const event = JSON.parse(prefix.toString("utf8", 0, size));
-    const problem = eventProblem(event);
-    if (process.env.AGENT_SMITH_CLAUDE_SESSION && typeof event?.tool_input?.command === "string") {
+    const problem = eventProblem(event, identity);
+    if (session && typeof event?.tool_input?.command === "string") {
       const bytes = await crypto.subtle.digest("SHA-256", Buffer.from(event.tool_input.command));
       const hash = Buffer.from(bytes).toString("hex");
-      process.stderr.write(`agent-smith-bash ${process.env.AGENT_SMITH_CLAUDE_SESSION} ${hash}\n`);
+      process.stderr.write(`agent-smith-bash ${session} ${hash}\n`);
     }
     return problem;
   }
@@ -898,7 +899,8 @@ async function readEventProblem() {
 }
 
 try {
-  const problem = await readEventProblem();
+  const { pluginIdentity } = await import("./plugin-identity.mjs");
+  const problem = await readEventProblem(pluginIdentity());
   if (problem) {
     process.stdout.write(JSON.stringify({
       hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: problem },

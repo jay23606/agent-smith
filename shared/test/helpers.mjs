@@ -7,7 +7,9 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { removeTree } from "../scripts/remove-tree.mjs";
+import { pluginIdentity } from "../scripts/plugin-identity.mjs";
 
+export const { name: pluginName, claudeEnv } = pluginIdentity();
 export const SPAWN_TIMEOUT_MS = 120000;
 
 // A spawn that timed out, could not start or was killed by a signal fails the calling test with the command in the message.
@@ -42,15 +44,19 @@ export function copyShared(root) {
   });
 }
 
-// A scratch copy of the plugin tree without the test folders. It holds the skills that are installed here.
-export function pluginCopy() {
+// A scratch copy without test folders. By default keep the current name and all installed skills.
+export function pluginCopy({ name, skills } = {}) {
   const { root } = scratch();
   const repo = path.resolve(import.meta.dirname, "../..");
   copyShared(root);
   for (const dir of [".claude-plugin", "agents", "hooks"]) fs.cpSync(path.join(repo, dir), path.join(root, dir), { recursive: true });
-  for (const name of fs.readdirSync(path.join(repo, "skills"))) {
-    const skill = path.join(repo, "skills", name);
-    fs.cpSync(skill, path.join(root, "skills", name), { recursive: true, filter: src => src !== path.join(skill, "test") });
+  if (name !== undefined) {
+    const manifest = path.join(root, ".claude-plugin/plugin.json");
+    fs.writeFileSync(manifest, JSON.stringify({ ...JSON.parse(fs.readFileSync(manifest, "utf8")), name }));
+  }
+  for (const folder of skills ?? fs.readdirSync(path.join(repo, "skills"))) {
+    const skill = path.join(repo, "skills", folder);
+    fs.cpSync(skill, path.join(root, "skills", folder), { recursive: true, filter: src => src !== path.join(skill, "test") });
   }
   return { root, route: path.join(root, "shared/scripts/route.mjs") };
 }
@@ -251,4 +257,64 @@ export function commitFiles(project, files, { date = null, message = "change" } 
   }
   git(project, ["add", "--", ...files]);
   git(project, ["commit", "-q", "--allow-empty", "-m", message], { date });
+}
+
+// Keep the default CLI path covered for 10x. Other installed chains must be selected explicitly.
+export function chainRunner({ id }) {
+  return (project, args, options) => run(project, id === "10x" ? args : [...args, "--chain", id], options);
+}
+
+export const GOAL = "Add a retry counter to the status output so the report shows how often each step ran again";
+
+export function chainRepo(fixture) {
+  const run = chainRunner(fixture);
+  function repo({ policy = { isolation: { require: true } }, ...options } = {}) {
+    const project = fixture.makeProject({ policy, ...options });
+    gitInit(project);
+    git(project, ["add", "-A"]);
+    git(project, ["commit", "-q", "-m", "chore: project"]);
+    project.top = project.base;
+    return project;
+  }
+
+  // A linked worktree of `main` under .claude/worktrees/, on a new branch, as the orchestrator makes it.
+  // The returned project object points at the run root inside the worktree.
+  function worktree(main, branch = `agent-smith/${main.id}`, name = `agent-smith-${main.id}`) {
+    const top = path.join(main.base, ".claude/worktrees", name);
+    git(main, ["worktree", "add", "-q", "-b", branch, top]);
+    const prefix = path.relative(main.base, main.root);
+    const root = prefix ? path.join(top, prefix) : top;
+    const changeDir = path.join(root, fixture.liveRoot, main.id);
+    return {
+      id: main.id, base: main.base, top, root, changeDir,
+      agentDir: path.join(changeDir, "agent-smith"), planFile: main.planFile ? path.join(changeDir, "plan.md") : null,
+    };
+  }
+
+  const initIn = (project, extra = []) => run(project, ["init", project.id, "--goal", GOAL, ...extra], { env: gitEnv(project) });
+  const nextIn = (project) => run(project, ["next", project.id], { env: gitEnv(project) });
+  const gw = (wt, args) => git(wt, ["-C", wt.top, ...args]);
+  const head = (wt) => gw(wt, ["rev-parse", "HEAD"]);
+
+  function freshRun(extra = []) {
+    const main = repo();
+    const wt = worktree(main);
+    const res = initIn(wt, extra);
+    assert.equal(res.status, 0, res.stdout + res.stderr);
+    return { main, wt, res };
+  }
+
+  return { repo, worktree, initIn, nextIn, run, gw, head, freshRun };
+}
+
+// 10 commits: f9 in all of them, f4 in the first 4, g1..g4 once each, README.md in the last (excluded).
+// Counts of the non-excluded paths: [1,1,1,1,4,9], threshold 4.
+export function dryRunRepo(project, prefix = "") {
+  gitInit(project);
+  for (let i = 1; i <= 9; i++) {
+    const files = [`${prefix}f9.js`];
+    if (i <= 4) files.push(`${prefix}f4.js`, `${prefix}g${i}.js`);
+    commitFiles(project, files, { message: `c${i}` });
+  }
+  commitFiles(project, [`${prefix}README.md`], { message: "c10" });
 }

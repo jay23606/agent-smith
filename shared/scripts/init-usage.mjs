@@ -1,3 +1,4 @@
+import { pluginIdentity } from "./plugin-identity.mjs";
 import { chainInfo } from "./chains.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -25,7 +26,7 @@ function codexVersion() {
 async function codexWarning() {
   const adapter = await import("./codex-usage.mjs").catch(() => null);
   if (typeof adapter?.CODEX_USAGE_FLOOR !== "string" || typeof adapter.codexUsageSupported !== "function") {
-    return "Could not check Codex token capture readiness. Verify the installed agent-smith plugin.";
+    return `Could not check Codex token capture readiness. Verify the installed ${pluginIdentity().name} plugin.`;
   }
   const { CODEX_USAGE_FLOOR, codexUsageSupported } = adapter;
   const version = codexVersion();
@@ -64,20 +65,22 @@ export async function claudeUsagePreflight(policy, selection, neutralReplay, id,
   if (hostOf(selection) === "codex") {
     return { warning: "Headless Claude on Codex records duration only. Start a Claude-hosted run or resume one with its saved provider mode for native capture." };
   }
+  // Dispatch needs the identity, so a bad manifest halts here, before run-state writes.
+  const { name, claudeEnv, command } = pluginIdentity();
   const mode = claudeCaptureMode(policy, neutralReplay);
   const readiness = await claudeReadiness(mode);
   if (readiness === "ready") return {};
-  if (readiness === "unknown") return { warning: "Could not check native Claude token capture. Verify the installed agent-smith plugin." };
+  if (readiness === "unknown") return { warning: `Could not check native Claude token capture. Verify the installed ${name} plugin.` };
   const transcript = mode === "transcript";
   const warning = transcript
     ? "Native Claude transcript capture is unavailable. Open a Claude Code session with a readable current session transcript."
     : readiness === "disabled" ? OFF + " Start a fresh Claude session with the capture launcher."
     : UNAVAILABLE + " Exit this session and relaunch Claude using the documented capture setup.";
-  if (!policy.claudeCapture.require || process.env.AGENT_SMITH_CLAUDE_SESSION) return { warning };
+  if (!policy.claudeCapture.require || process.env[claudeEnv.session]) return { warning };
   const recovery = transcript ? "Check CLAUDE_CODE_SESSION_ID and the projects directory under CLAUDE_CONFIG_DIR or ~/.claude"
     : `Run node "${path.join(PLUGIN_ROOT, "shared/scripts", "claude-capture.mjs")}" from a terminal outside Claude Code in the project root`;
   const { skill } = chainInfo(chain);
-  return { stop: `${warning} ${recovery}, then run /agent-smith:${skill} ${id} again in that session with the same flags. ` +
+  return { stop: `${warning} ${recovery}, then run ${command(skill)} ${id} again in that session with the same flags. ` +
     "A run that already has steps resumes with its saved host and provider mode. " +
     'To skip this check, set { "claudeCapture": { "require": false } } in context/foundation/agent-smith-policy.json. ' +
     "Nothing was written." };

@@ -1,4 +1,5 @@
 import { chainFixture, chains } from "./chains.mjs";
+import { runHooks } from "./claude-runner-cases.mjs";
 // Model-free stream-json peer. Exercise the installed candidate hook commands through real processes.
 import fs from "node:fs";
 import path from "node:path";
@@ -11,6 +12,7 @@ const arg = flag => process.argv[process.argv.indexOf(flag) + 1];
 const session = arg("--session-id");
 const agent = arg("--agent");
 const root = arg("--plugin-dir");
+const { name: pluginName } = JSON.parse(fs.readFileSync(path.join(root, ".claude-plugin/plugin.json"), "utf8"));
 const fixture = process.env.CLAUDE_FIXTURE_DIR;
 const mode = JSON.parse(fs.readFileSync(path.join(fixture, "mode.json")));
 const agentPath = path.join(root, "agents", agent.split(":")[1] + ".md");
@@ -20,11 +22,14 @@ const send = value => process.stdout.write(JSON.stringify(value) + "\n");
 const event = value => send({ session_id: session, ...value });
 const hook = (name, extra = {}) => {
   const input = { session_id: session, agent_type: agent, cwd: process.cwd(), hook_event_name: name, ...extra };
-  const script = path.join(root, "shared/scripts", name === "PreToolUse" ? "step-guard.mjs" : "claude-hook.mjs");
-  const out = spawnSync(process.execPath, [script], { env: environment, input: JSON.stringify(input), encoding: "utf8" });
-  event({ type: "system", subtype: "hook_response", hook_event: name, outcome: out.status === 0 ? "success" : "error",
-    exit_code: out.status, stdout: out.stdout, stderr: out.stderr });
-  return out;
+  const own = runHooks(root, input, environment);
+  const other = mode.otherPlugin ? runHooks(mode.otherPlugin, input, environment) : [];
+  for (const out of [...own, ...other]) {
+    event({ type: "system", subtype: "hook_response", hook_event: name, outcome: out.status === 0 ? "success" : "error",
+      exit_code: out.status, stdout: out.stdout, stderr: out.stderr });
+  }
+  for (const out of other) assert.deepEqual([out.status, out.stdout, out.stderr], [0, "", ""]);
+  return own[0];
 };
 const lines = createInterface({ input: process.stdin });
 const replies = new Map();
@@ -62,7 +67,7 @@ async function handle(message) {
       if (!mode.missingHandshake) hook("SessionStart", { source: "startup", ...mode.badHandshake ? { session_id: "another-session" } : {} });
       if (mode.earlyLeaf === "other-hook") {
         event({ type: "system", subtype: "hook_response", hook_event: "SubagentStart", outcome: "success", exit_code: 0, stderr: "" });
-      } else if (mode.earlyLeaf) hook("SubagentStart", { agent_type: "agent-smith:step", agent_id: "unowned" });
+      } else if (mode.earlyLeaf) hook("SubagentStart", { agent_type: `${pluginName}:step`, agent_id: "unowned" });
     }
     send({ type: "control_response", response: { subtype: "success", request_id: message.request_id, response: init ? {
       hooks_applied: !mode.disabledHooks, agents: [{ name: agent }], claude_code_version: "2.1.311",
@@ -76,7 +81,7 @@ async function handle(message) {
   if (first) {
     first = false;
     const tools = agent.endsWith(":score") ? ["Read","Write","Glob","Grep", ...mode.extraTool ? ["Bash"] : []] : ["Read","Write","Bash","Agent","Skill","Edit"];
-    event({ type: "system", subtype: "init", plugins: [{ name: "agent-smith", path: root }], tools: tools.filter(t => t !== mode.missingTool), skills: [skill],
+    event({ type: "system", subtype: "init", plugins: [{ name: pluginName, path: root }], tools: tools.filter(t => t !== mode.missingTool), skills: [skill],
       model: arg("--model"), effort: arg("--effort"), cwd: process.cwd(),
       permissionMode: mode.missingPermissionMode ? undefined : mode.permissionMode ?? "dontAsk" });
     const trials = JSON.parse(message.message.content.split("\n").at(-1));
@@ -108,22 +113,26 @@ async function handle(message) {
   fs.writeFileSync(path.join(fixture, "work.txt"), message.message.content);
   if (mode.hold) return;
   const reply = mode.reply ?? 'RESULT: {"status":"done","usage":{"totalTokens":987654},"usageEvidence":{"status":"verified"}}';
-  const leafInput = { subagent_type: "agent-smith:step", prompt: "Bounded fixture task", description: "Read fixture" };
+  const leafInput = { subagent_type: `${pluginName}:step`, prompt: "Bounded fixture task", description: "Read fixture" };
   if (mode.background || mode.leaf) {
     const refusal = await callback("PreToolUse", "Agent", { ...leafInput, run_in_background: true }, "background");
     assert.equal(refusal.hookSpecificOutput.permissionDecision, "deny");
   }
   if (mode.leaf) {
     assert.deepEqual(await callback("PreToolUse", "Agent", leafInput, "parent-call"), {});
+    const tool = { tool_name: "Agent", tool_input: leafInput, tool_use_id: "parent-call" };
+    hook("PreToolUse", tool);
     hook("SubagentStart", { agent_id: "leaf" });
     if (mode.earlyStop) stop(reply);
     const nested = await callback("PreToolUse", "Agent", leafInput, "nested-call", { agent_id: "leaf" });
     assert.equal(nested.hookSpecificOutput.permissionDecision, "deny");
     event({ type: "assistant", parent_tool_use_id: "parent-call", message: { role: "assistant", content: [{ type: "text", text: "foreign RESULT" }] } });
     hook("SubagentStop", { agent_id: "leaf" });
-    if (!mode.uncollected) await callback("PostToolUse", "Agent", leafInput, "parent-call", {
-      tool_response: { status: "completed", agentId: "leaf", content: [{ type: "text", text: "bounded evidence" }] },
-    });
+    if (!mode.uncollected) {
+      const tool_response = { status: "completed", agentId: "leaf", content: [{ type: "text", text: "bounded evidence" }] };
+      hook("PostToolUse", { ...tool, tool_response });
+      await callback("PostToolUse", "Agent", leafInput, "parent-call", { tool_response });
+    }
   }
   if (mode.scorerCall) {
     const denied = await callback("PreToolUse", "Bash", { command: "pwd" }, "restricted");

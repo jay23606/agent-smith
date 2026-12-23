@@ -9,8 +9,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { CAPTURE_ENV, captureFile, projectNative, projectTelemetry } from "../scripts/claude-capture-data.mjs";
-import { cleanEnv, SPAWN_TIMEOUT_MS } from "./helpers.mjs";
+import { captureFile, projectNative, projectTelemetry } from "../scripts/claude-capture-data.mjs";
+import { claudeEnv, cleanEnv, pluginName, SPAWN_TIMEOUT_MS } from "./helpers.mjs";
 
 export function collectInput(project, descriptor, env, args = []) {
   const cli = fileURLToPath(new URL("../scripts/claude-usage.mjs", import.meta.url));
@@ -73,7 +73,7 @@ export function claudeUsageFixture({ chain = chains[0].id, project = chainFixtur
     const description = id === "step-agent" ? (n == null ? `agent-smith ${project.id} archive` : `agent-smith ${project.id} step ${n} ${step}`) : "bounded child";
     native.push({ hook_event_name: "PreToolUse", session_id: "native-session", tool_name: "Agent", tool_use_id: runId,
       ...parentField, tool_input: { description, prompt } },
-    { hook_event_name: "SubagentStop", session_id: "native-session", agent_id: id, agent_type: "agent-smith:step",
+    { hook_event_name: "SubagentStop", session_id: "native-session", agent_id: id, agent_type: `${pluginName}:step`,
       agent_transcript_path: file, ...(quiet ? {} : { last_assistant_message: `${id} finished` }) },
     { hook_event_name: "PostToolUse", session_id: "native-session", tool_name: "Agent", tool_use_id: runId,
       ...parentField, tool_response: async && id === "step-agent" ? { status: "async_launched", agentId: id }
@@ -148,12 +148,12 @@ export function boundClaudeFixture(options) {
     fs.writeFileSync(captureFile(root, "telemetry"), JSON.stringify(projectTelemetry(batch, binding)) + "\n");
     for (const [file, records] of boundTranscripts) fs.writeFileSync(file, records.map(record => JSON.stringify(record)).join("\n") + "\n");
   };
-  return { ...fixture, root, binding, transcripts: boundTranscripts, write, env: { [CAPTURE_ENV]: root },
+  return { ...fixture, root, binding, transcripts: boundTranscripts, write, env: { [claudeEnv.capture]: root },
     descriptor: { router: fixture.descriptor.router, usage: fixture.descriptor.usage } };
 }
 
 export const transcriptEnv = project => ({ CLAUDE_CODE_SESSION_ID: "native-session",
-  CLAUDE_CONFIG_DIR: path.join(project.root, "claude-config"), AGENT_SMITH_CLAUDE_SESSION: "" });
+  CLAUDE_CONFIG_DIR: path.join(project.root, "claude-config"), [claudeEnv.session]: "" });
 
 // Only the links and host metadata are needed to reproduce the queued records.
 export function prependQueuedCommands(records, count, timestamp) {
