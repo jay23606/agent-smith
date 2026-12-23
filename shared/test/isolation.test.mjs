@@ -6,15 +6,18 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {
-  cleanupAll, makeProject, run, git, gitAvailable, gitEnv, gitInit, writeResult, writeLog, writeMetaFile,
-  readLogEntries, readMetaFile, entry,
+  cleanupAll, run, git, gitAvailable, gitEnv, gitInit, writeResult, writeLog, writeMetaFile, readLogEntries,
+  readMetaFile, entry,
 } from "./helpers.mjs";
+import { chainFixture } from "./chains.mjs";
+
+const { makeProject } = chainFixture("10x");
 
 after(cleanupAll);
 
-const SKILL_DIR = path.resolve(import.meta.dirname, "../../skills/10x-pipeline");
-const POLICY = JSON.parse(fs.readFileSync(path.join(SKILL_DIR, "policy.json"), "utf8"));
-const RULES = fs.readFileSync(path.join(SKILL_DIR, "prompts/worktree.md"), "utf8").trim();
+const SHARED_DIR = path.resolve(import.meta.dirname, "..");
+const POLICY = JSON.parse(fs.readFileSync(path.join(SHARED_DIR, "policy.json"), "utf8"));
+const RULES = fs.readFileSync(path.join(SHARED_DIR, "prompts/worktree.md"), "utf8").trim();
 const GOAL = "Add a retry counter to the status output so the report shows how often each step ran again";
 const ON = { isolation: { require: true } };
 const OVERRIDE_NAMED = /\{ "isolation": \{ "require": false \} \}/;

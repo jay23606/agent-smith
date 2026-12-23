@@ -1,5 +1,6 @@
 // Tests for the baseline arm (baseline-policy.json), the compare policy key and usage intake.
 // Black-box through the CLI in scratch projects. Test names start with the plan row number.
+import { pluginPolicy } from "../scripts/state.mjs";
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -7,16 +8,19 @@ import path from "node:path";
 import { removeTree } from "../scripts/remove-tree.mjs";
 import { collectClaudeUsage } from "../scripts/claude-usage.mjs";
 import {
-  cleanupAll, makeProject, planText, writePlan, run, init, next, writeResult, readLogEntries, readMetaFile,
-  gitAvailable, gitEnv, gitInit, commitFiles, git, entry, skipEntry, writeLog, writeMetaFile, preUpgradeDispatch,
+  cleanupAll, run, init, next, writeResult, readLogEntries, readMetaFile, gitAvailable, gitEnv, gitInit,
+  commitFiles, git, entry, skipEntry, writeLog, writeMetaFile, preUpgradeDispatch,
 } from "./helpers.mjs";
+import { chainFixture } from "./chains.mjs";
+
+const { makeProject, planText, writePlan } = chainFixture("10x");
 
 after(cleanupAll);
 
 const SKILL_DIR = path.resolve(import.meta.dirname, "../../skills/10x-pipeline");
 const readJson = (name) => JSON.parse(fs.readFileSync(path.join(SKILL_DIR, name), "utf8"));
 const BASELINE = readJson("baseline-policy.json");
-const DEFAULT = readJson("policy.json");
+const DEFAULT = pluginPolicy();
 
 // ---- 1.1 baseline file guard -----------------------------------------------------
 
@@ -882,7 +886,6 @@ test("4.3 a pair whose only file difference is complexity.json has no input-file
   const broken = side({ totals: [600], files: { "complexity.json": score }, policy: { score: { file: "../x" } } });
   assert.deepEqual(compare(broken, off).json.warnings, ["input-files-differ:research.md", "legacy-usage-scope"]);
 });
-
 
 test("damaged skipped records retain integrity reasons beside pin, outcome and usage failures", () => {
   const baseline = side({ totals: [1000], over: { model: "haiku" }, skips: ["plan-review"] });

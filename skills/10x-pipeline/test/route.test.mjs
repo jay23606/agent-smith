@@ -4,11 +4,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {
-  cleanupAll, makeProject, planText, writePlan, writeReview, run, init, next, seedRun, writeLog, entry,
-  readLogEntries, readMetaFile, writeMetaFile, skipEntry, writeResult, readReportFile, gitAvailable, gitEnv, gitInit, commitFiles,
-  ruleTail,
+  cleanupAll, run, init, next, seedRun, writeLog, entry, readLogEntries, readMetaFile, writeMetaFile,
+  skipEntry, writeResult, readReportFile, gitAvailable, gitEnv, gitInit, commitFiles, ruleTail,
 } from "../../../shared/test/helpers.mjs";
-import { makeOpenspecProject } from "../../openspec-pipeline/test/openspec-helpers.mjs";
+import { makeProject, planText, writePlan, writeReview } from "./fixture.mjs";
 
 after(cleanupAll);
 
@@ -50,7 +49,7 @@ test("a string suffix override that starts with @prompts/ is a file reference in
   const project = makeProject({ policy: { prompts: { suffix: "@prompts/advisor.md" } } });
   const res = init(project, "fix typo");
   assert.equal(res.json.action, "run");
-  const text = fs.readFileSync(new URL("../prompts/advisor.md", import.meta.url), "utf8").trim();
+  const text = fs.readFileSync(new URL("../../../shared/prompts/advisor.md", import.meta.url), "utf8").trim();
   assert.ok(res.json.prompt.endsWith("\n\n" + ruleTail(text, { step: "plan" })), res.json.prompt);
   // Text after any other first character stays literal.
   const literal = makeProject({ policy: { prompts: { suffix: "See @prompts/advisor.md" } } });
@@ -744,7 +743,7 @@ test("--goal=<text> takes no following word: an unquoted rest halts and an empty
   assert.equal(readMetaFile(project).goal, "first goal");
 });
 
-test("the --key=value form works for the other commands and the openspec chain", () => {
+test("the --key=value form works for the other commands", () => {
   const project = makeProject();
   init(project, "fix typo");
   writeLog(project, [entry(1, "plan", { result: { status: "done" } })]);
@@ -752,9 +751,6 @@ test("the --key=value form works for the other commands and the openspec chain",
   assert.equal(res.json.attached, true);
   assert.equal(res.json.usage.totalTokens, 5);
   assert.equal(run(project, ["status", project.id, "--chain=nope"]).status, 1);
-  const os = makeOpenspecProject();
-  assert.equal(run(os, ["init", os.id, "--chain=openspec", "--goal=fix the bug"]).status, 0);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(os.agentDir, "meta.json"), "utf8")).chain, "openspec");
 });
 
 test("a quoted goal followed by another flag still works", () => {
@@ -792,14 +788,6 @@ test("usage still reads its positional step number", () => {
   assert.equal(res.json.n, 1);
 });
 
-test("the leftover-word halt applies to the openspec chain too", () => {
-  const project = makeOpenspecProject();
-  const res = run(project, ["init", project.id, "--chain", "openspec", "--goal", "fix", "the", "bug"]);
-  assert.equal(res.status, 1);
-  assert.match(res.json.reason, /Unexpected argument\(s\) after the flags: the bug\./);
-  assert.equal(fs.existsSync(project.agentDir), false);
-});
-
 // ---- missing change.md ----------------------------------------------------------
 
 test("init and next without change.md halt and write nothing (missing change.md)", () => {
@@ -833,4 +821,14 @@ test("status, risk, usage, verify-archive and compare write nothing without chan
     }
     assert.deepEqual(tree(), before, `status ${id} wrote a file`);
   }
+});
+
+test("a 10x meta.json has no chain key and its provenance flags no chain", () => {
+  const project = makeProject();
+  const res = init(project, "Add a thing");
+  assert.equal(res.status, 0, res.stdout);
+  const meta = readMetaFile(project);
+  assert.equal(Object.hasOwn(meta, "chain"), false);
+  assert.equal(Object.hasOwn(meta.provenance.flags, "chain"), false);
+  assert.deepEqual(Object.keys(meta.provenance.flags), ["providerMode", "archive", "chrome", "score.minRigor", "agents.restricted", "advisor.enabled"]);
 });

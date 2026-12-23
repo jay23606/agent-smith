@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const SKILL = path.resolve(import.meta.dirname, "../../skills/10x-pipeline");
+import { DEFAULT_CHAIN, pluginPolicyFiles } from "./chains.mjs";
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
@@ -12,9 +12,8 @@ export function readPolicyObject(file) {
   return value;
 }
 
-export function readIsolationPolicy(root, skill = SKILL, projectPolicy) {
-  const policies = [readPolicyObject(path.join(skill, "policy.json")),
-    readPolicyObject(path.join(skill, "../openspec-pipeline/policy.json"))];
+export function readIsolationPolicy(root, files = pluginPolicyFiles(), projectPolicy) {
+  const policies = files.map(readPolicyObject);
   const override = path.join(root, "context/foundation/agent-smith-policy.json");
   let present = true;
   try { fs.lstatSync(override); } catch (error) {
@@ -116,7 +115,7 @@ export function readRunIdentity(changeDir) {
 }
 
 export function validateRunIdentity(meta, config, id, chain, branch, g) {
-  if (meta.isolated !== true || meta.id !== id || (meta.chain ?? "10x") !== chain || typeof meta.branch !== "string") {
+  if (meta.isolated !== true || meta.id !== id || (meta.chain ?? DEFAULT_CHAIN) !== chain || typeof meta.branch !== "string") {
     throw new Error(`Saved run identity does not match isolated ${chain} change ${id}; resume the original recorded run ${meta.branch ?? "(branch unavailable)"}`);
   }
   try { validateRunBranch(config, id, meta.branch, g, true); } catch (error) {

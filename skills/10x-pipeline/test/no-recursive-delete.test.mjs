@@ -5,7 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { removeTree } from "../../../shared/scripts/remove-tree.mjs";
-import { cleanupAll, makeProject } from "../../../shared/test/helpers.mjs";
+import { cleanupAll } from "../../../shared/test/helpers.mjs";
+import { makeProject } from "./fixture.mjs";
 
 const scratches = [];
 function scratch() {
@@ -503,9 +504,9 @@ test("guard: no scanned file uses a recursive or forced directory delete", () =>
 
 test("guard: the rule stays where agents read it", () => {
   // The rule lives in the always-true rules/top.md (ADR-023), which no policy key or project override changes.
-  const policy = JSON.parse(fs.readFileSync(path.join(SKILL_DIR, "policy.json"), "utf8"));
+  const policy = JSON.parse(fs.readFileSync(path.join(SKILL_DIR, "../../shared/policy.json"), "utf8"));
   assert.ok(!policy.prompts.suffix.includes("`rm -rf`"), "the overridable suffix no longer carries the ban");
-  const top = fs.readFileSync(path.join(SKILL_DIR, "rules/top.md"), "utf8").split("\n");
+  const top = fs.readFileSync(path.resolve(import.meta.dirname, "../../../shared/rules/top.md"), "utf8").split("\n");
   assert.ok(top.some((l) => l.includes("**GIVEN**") && l.includes("**MUST NOT**") && l.includes("`rm -rf`") && l.includes("recursive: true")), "top.md ban");
   assert.ok(top.some((l) => l.includes("**GIVEN**") && l.includes("**MUST**") && l.includes("one by one") && l.includes("`rmdir`") && l.includes("deepest first")), "top.md procedure");
   for (const name of ["fs.rm", "fs.rmSync", "fs.rmdir", "fs.rmdirSync"]) {
@@ -515,7 +516,9 @@ test("guard: the rule stays where agents read it", () => {
   assert.ok(ban < top.findIndex((l) => l.startsWith("RESULT:")), "rules come before the RESULT instructions");
   const mv = fs.readFileSync(path.join(SKILL_DIR, "prompts/manual-verify.md"), "utf8").split("\n");
   assert.ok(mv.some((l) => l.includes("**GIVEN**") && l.includes("`mktemp -d`") && l.includes("`rmdir`") && l.includes("one by one")), "manual-verify rule");
-  for (const skill of ["skills/10x-pipeline/SKILL.md", "skills/openspec-pipeline/SKILL.md"]) {
+  const skills = fs.globSync("skills/*/SKILL.md", { cwd: REPO });
+  assert.ok(skills.includes(path.join("skills", "10x-pipeline", "SKILL.md")));
+  for (const skill of skills) {
     const text = fs.readFileSync(path.join(REPO, skill), "utf8");
     assert.match(text, /`rmdir`/, skill);
     assert.match(text, /ADR-016/, skill);

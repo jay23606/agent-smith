@@ -1,17 +1,21 @@
 // Structural check of the keys that cap the spend of a run (policyProblems): limits, escalation, rigor.budgetDelta,
 // ladder and step tiers. init, next and usage halt on the first problem before anything is written; status reports it.
+import { loadChains } from "../../../shared/scripts/chains.mjs";
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { cleanupAll, makeProject, init, next, run, writeResult } from "../../../shared/test/helpers.mjs";
-import { policyProblems } from "../../../shared/scripts/state.mjs";
+import { cleanupAll, init, next, run, writeResult } from "../../../shared/test/helpers.mjs";
+import { pluginPolicy, policyProblems } from "../../../shared/scripts/state.mjs";
 import * as flow from "../../../shared/scripts/flow.mjs";
 import * as steps from "../../../shared/scripts/steps.mjs";
+import { makeProject } from "./fixture.mjs";
+
+await loadChains();
 
 after(cleanupAll);
 
-const SHIPPED = JSON.parse(fs.readFileSync(new URL("../policy.json", import.meta.url), "utf8"));
+const SHIPPED = pluginPolicy();
 const BASELINE = JSON.parse(fs.readFileSync(new URL("../baseline-policy.json", import.meta.url), "utf8"));
 const FILE = "agent-smith-policy.json";
 const GOAL = "fix typo";
@@ -87,11 +91,6 @@ test("init halts on each malformed key, names it and writes nothing", () => {
     assert.deepEqual(snapshot(project.changeDir), before, name);
     assert.equal(fs.existsSync(path.join(project.agentDir, "meta.json")), false, name);
   }
-});
-
-test("init halts the same way with --chain openspec, before the chain is resolved", () => {
-  const project = makeProject({ policy: { limits: { maxFixLoops: "2" } } });
-  assertHalt(init(project, GOAL, ["--chain", "openspec"]), "limits.maxFixLoops");
 });
 
 test("reproduction: maxTotalSteps 1 still halts on the spent budget", () => {
@@ -221,7 +220,7 @@ test("promptProblem names the template and the word and lists the known names", 
 
 test("a narrow template is checked against the names its render site fills", () => {
   const over = (template, tpl) => flow.promptProblem({ ...SHIPPED, prompts: { ...SHIPPED.prompts, [template]: tpl } });
-  for (const template of ["archive", "os-archive", "frame-authority"]) {
+  for (const template of ["archive", "frame-authority"]) {
     assert.equal(over(template, "Archive {id}."), null);
     assert.match(over(template, "Archive {id} for {goal}."), new RegExp(`^policy\\.prompts\\.${template} uses \\{goal\\}, which the router never fills\\. Known placeholders: id\\. `));
   }

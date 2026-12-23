@@ -1,4 +1,5 @@
 // Archive re-entry guard and verify-archive through the CLI. Archive folders are made by hand; no git needed.
+import { pluginPolicy } from "../../../shared/scripts/state.mjs";
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -6,12 +7,12 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { removeTree } from "../../../shared/scripts/remove-tree.mjs";
-import { collectInput, transcriptEnv, transcriptFixture } from "./claude-helpers.mjs";
+import { collectInput, transcriptEnv, transcriptFixture } from "../../../shared/test/claude-helpers.mjs";
 import {
-  cleanupAll, makeProject, run, init, next, writeLog, entry, ROUTE, gitEnv, gitInit, writeResult, readMetaFile, writeMetaFile,
-  planText, writeReview, readReportFile, readLogEntries, commitFiles, git, gitAvailable,
-  ruleTail,
+  cleanupAll, run, init, next, writeLog, entry, ROUTE, gitEnv, gitInit, writeResult, readMetaFile,
+  writeMetaFile, readReportFile, readLogEntries, commitFiles, git, gitAvailable, ruleTail,
 } from "../../../shared/test/helpers.mjs";
+import { makeProject, planText, writeReview } from "./fixture.mjs";
 
 after(cleanupAll);
 
@@ -338,7 +339,7 @@ test("verify-archive answers when PATH holds no git", () => {
 
 // ---- --archive flag, persistence and init checks (Phase 2) -------------------
 
-const POLICY = JSON.parse(fs.readFileSync(new URL("../policy.json", import.meta.url), "utf8"));
+const POLICY = pluginPolicy();
 
 // init with the hermetic environment, so no global ignore file or parent repository leaks in.
 function initArchive(project, ...extra) {
@@ -623,15 +624,15 @@ test("array archive and suffix overrides render joined, @prompts parts resolved"
 });
 
 test("a string archive or suffix override that starts with @prompts/ or @<skill>/prompts/ is a file reference", { skip: noGit }, () => {
-  const project = archiveProject({ policy: { prompts: { archive: "@openspec-pipeline/prompts/os-archive.md", suffix: "@prompts/advisor.md" } } });
+  const project = archiveProject({ policy: { prompts: { archive: "@10x-pipeline/prompts/plan-review-apply.md", suffix: "@prompts/advisor.md" } } });
   const res = runNext(project);
   assert.equal(res.status, 0, res.stdout + res.stderr);
   assert.equal(res.json.action, "archive");
-  assert.ok(!res.json.prompt.includes("@prompts/") && !res.json.prompt.includes("@openspec-pipeline/"), res.json.prompt);
+  assert.ok(!res.json.prompt.includes("@prompts/") && !res.json.prompt.includes("@10x-pipeline/"), res.json.prompt);
   const file = (name, dir = "..") => fs.readFileSync(new URL(`${dir}/prompts/${name}`, import.meta.url), "utf8").trim();
   // The archive text goes through render() and the suffix does not, so compare the first line and the raw suffix.
-  assert.ok(res.json.prompt.startsWith(file("os-archive.md", "../../openspec-pipeline").split("\n")[0].replaceAll("{id}", "demo")), res.json.prompt);
-  assert.ok(res.json.prompt.endsWith("\n\n" + ruleTail(file("advisor.md"))));
+  assert.ok(res.json.prompt.startsWith(file("plan-review-apply.md").split("\n")[0].replaceAll("{id}", "demo")), res.json.prompt);
+  assert.ok(res.json.prompt.endsWith("\n\n" + ruleTail(file("advisor.md", "../../../shared"))));
 });
 
 test("a string archive or suffix reference that does not resolve halts before the pre-archive commit", { skip: noGit }, () => {

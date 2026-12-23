@@ -2,34 +2,31 @@
 // Black-box through the CLI in scratch projects. Test names start with the plan row number.
 // A test that changes a plugin file (a prompt, plugin.json, agents/) edits a scratch copy of the plugin tree and
 // spawns that copy's route.mjs. The repository files are never edited.
+import { pluginPolicy } from "../../../shared/scripts/state.mjs";
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { removeTree } from "../../../shared/scripts/remove-tree.mjs";
 import {
-  cleanEnv, cleanupAll, makeProject, planText, writePlan, writeReview, run, init, next, writeResult, readMetaFile,
-  writeMetaFile, writeLog, writeOverride, entry,
+  cleanEnv, cleanupAll, pluginCopy, run, init, next, writeResult, readMetaFile, writeMetaFile, writeLog, writeOverride,
+  entry,
 } from "../../../shared/test/helpers.mjs";
+import { makeProject, planText, writePlan, writeReview } from "./fixture.mjs";
 
 const SKILL_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = path.resolve(SKILL_DIR, "../..");
 const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
-const DEFAULT = readJson(path.join(SKILL_DIR, "policy.json"));
+const DEFAULT = pluginPolicy();
 const BASELINE = readJson(path.join(SKILL_DIR, "baseline-policy.json"));
 const PLUGIN = readJson(path.join(REPO, ".claude-plugin/plugin.json"));
 const HEX16 = /^[0-9a-f]{16}$/;
 // chrome is the effective setting: on unless the run stored --chrome false.
 const NO_FLAGS = { providerMode: "claude", archive: false, chrome: true, "score.minRigor": null, "agents.restricted": false, "advisor.enabled": false };
 
-const copies = [];
-after(() => {
-  cleanupAll();
-  for (const dir of copies.splice(0)) removeTree(dir);
-});
+after(cleanupAll);
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
@@ -55,23 +52,6 @@ function freshRecord(policy = null, goal = "fix typo") {
 }
 
 // ---- scratch copy of the plugin tree ---------------------------------------------------
-
-// skills/10x-pipeline and skills/openspec-pipeline (without their tests), .claude-plugin and, when it exists, agents, with the same relative layout.
-function pluginCopy() {
-  const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "as-plugin-"));
-  copies.push(root);
-  const skill = path.join(root, "skills/10x-pipeline");
-  const tests = path.join(SKILL_DIR, "test");
-  fs.cpSync(SKILL_DIR, skill, { recursive: true, filter: (src) => src !== tests });
-  const osSkill = path.resolve(SKILL_DIR, "../openspec-pipeline");
-  const osTests = path.join(osSkill, "test");
-  fs.cpSync(osSkill, path.join(root, "skills/openspec-pipeline"), { recursive: true, filter: (src) => src !== osTests });
-  fs.cpSync(path.join(REPO, ".claude-plugin"), path.join(root, ".claude-plugin"), { recursive: true });
-  if (fs.existsSync(path.join(REPO, "agents"))) fs.cpSync(path.join(REPO, "agents"), path.join(root, "agents"), { recursive: true });
-  fs.cpSync(path.join(REPO, "shared/scripts"), path.join(root, "shared/scripts"), { recursive: true });
-  fs.cpSync(path.join(REPO, "hooks"), path.join(root, "hooks"), { recursive: true });
-  return { root, skill, route: path.join(root, "shared/scripts/route.mjs") };
-}
 
 // Runs the copy's route.mjs in the project root, as helpers.run does for the real one.
 function runCopy(copy, project, args) {
@@ -131,7 +111,7 @@ test("changing a shipped fallback rung is visible as split-run ladder drift", ()
   const project = makeProject();
   const first = runCopy(copy, project, ["init", project.id, "--goal", "fix typo", "--provider-mode", "split"]);
   assert.equal(first.json.action, "run", first.stdout);
-  const file = path.join(copy.skill, "codex-policy.json");
+  const file = path.join(copy.root, "shared/codex-policy.json");
   const preset = readJson(file);
   preset.ladder[2].model = "changed-model";
   fs.writeFileSync(file, JSON.stringify(preset));
@@ -193,18 +173,6 @@ test("1.1 an unreadable plugin.json gives plugin null, and agentFiles hashes age
   assert.notEqual(copyRecord(copy).sections.agentFiles, first, "an edit changes the hash");
 });
 
-test("1.1 an unreadable OpenSpec policy fragment halts init and names the file (ADR-013 Amendment 1)", () => {
-  const copy = pluginCopy();
-  const fragment = path.join(copy.root, "skills/openspec-pipeline/policy.json");
-  fs.writeFileSync(fragment, "{ not json");
-  const project = makeProject();
-  const res = runCopy(copy, project, ["init", project.id, "--goal", "fix typo"]);
-  assert.equal(res.status, 1, res.stdout);
-  assert.equal(res.json.action, "halt");
-  assert.equal(res.json.reason, `Cannot read ${fragment}`);
-  assert.equal(fs.existsSync(path.join(project.root, "context/changes", project.id, "agent-smith/run.jsonl")), false);
-});
-
 // ---- 1.2 stability and sensitivity ---------------------------------------------------------
 
 test("1.2 the hashes are stable across runs with identical inputs, and a copy of the plugin elsewhere records the same", () => {
@@ -217,7 +185,7 @@ test("1.2 the hashes are stable across runs with identical inputs, and a copy of
 test("1.2 editing prompts/score.md changes only prompts", () => {
   const a = freshRecord();
   const copy = pluginCopy();
-  fs.appendFileSync(path.join(copy.skill, "prompts/score.md"), "\nOne more line.\n");
+  fs.appendFileSync(path.join(copy.root, "skills/10x-pipeline/prompts/score.md"), "\nOne more line.\n");
   const edited = copyRecord(copy);
   assert.match(edited.sections.prompts, HEX16);
   assert.notEqual(edited.sections.prompts, a.sections.prompts);

@@ -1,0 +1,69 @@
+{
+  "id": "chain-interface",
+  "goal": "Refactor: add the chain interface and split tests, policy and prompts by layer, routing unchanged",
+  "host": "claude",
+  "providerMode": "split",
+  "prComment": true,
+  "isolated": true,
+  "branch": "agent-smith/chain-interface",
+  "baseSha": "750e5e5295cc2a291e9995a4e5bfa3eaaa365e81",
+  "provenance": {
+    "schemaVersion": 1,
+    "plugin": "1.19.3",
+    "sections": {
+      "advisor": "bff1aa1fb5e34e3b",
+      "agentFiles": "2c10243b953d64dd",
+      "agents": "374f6dc7eadb4068",
+      "archive": "cea6b29e39cfe6c0",
+      "claudeCapture": "378bea4d4ab463c0",
+      "codeReplan": "2d06e637baae3d3d",
+      "codex": "bf7fb87c06a249bf",
+      "complexity": "997fa59224abe417",
+      "escalation": "b7425a0a9da972e9",
+      "executors": "44feddc34303e2e2",
+      "extraSteps": "655927dfce30050f",
+      "hookFiles": "a1ebc0014610eb2e",
+      "isolation": "a0a594659b853084",
+      "ladder": "c886755c893017d3",
+      "lessons": "92d849fccafd0527",
+      "limits": "ad6be642613c2b99",
+      "manualVerify": "095e9c1b8cc5db5d",
+      "preplan": "a9307608313095d4",
+      "prompts": "9c76036954770e5b",
+      "review": "1999a8dcf43456af",
+      "rigor": "94627084d626c161",
+      "risk": "4ef391c49151f196",
+      "ruleFiles": "b0c13433f235bcae",
+      "score": "dc16b78fdf08a0df",
+      "splitProviders": "e23dcbd325996cb7",
+      "steps": "186a94992cdd2ace"
+    },
+    "flags": {
+      "providerMode": "split",
+      "archive": false,
+      "chrome": true,
+      "score.minRigor": "standard",
+      "agents.restricted": false,
+      "advisor.enabled": false
+    }
+  },
+  "startCommit": "98918c968c91673af96e790df51e46534a7218f5",
+  "rigor": {
+    "level": "thorough",
+    "by": "hot paths skills/10x-pipeline/policy.json, skills/10x-pipeline/scripts/claude-capture-data.mjs, skills/10x-pipeline/scripts/claude-usage.mjs +43"
+  },
+  "outcome": {
+    "action": "done",
+    "reason": "impl review NEEDS ATTENTION",
+    "manualPending": [
+      "4.5 CI is green on the pull request, including all six test shards",
+      "4.6 One real run of each chain finishes with the expected models and efforts",
+      "4.7 The first scheduled Live KPI run after the merge is green"
+    ],
+    "manualNotProved": [
+      "4.5 CI is green on the pull request, including all six test shards — not proved: CI runs on the pull request, and the run branch is not on origin ('git ls-remote --heads origin agent-smith/chain-interface' returned no ref, exit 0, at 8a916662), so there is no pull request head for",
+      "4.6 One real run of each chain finishes with the expected models and efforts — not proved: a finished live run of each chain on the new code is needed; this unattended leaf step does not start orchestrator sessions, and the one-chain test and parity comparison do not show a real run.",
+      "4.7 The first scheduled Live KPI run after the merge is green — not proved: the scheduled Live KPI run happens on main only after the merge, which has not happened."
+    ]
+  }
+}

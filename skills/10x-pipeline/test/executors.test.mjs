@@ -1,5 +1,6 @@
 // phase-executors, phases 1 to 3: commit verification, neutral fallback, executor routing (e2e, tdd), segments and the retry.
 // Black-box through the CLI in scratch projects. Test titles are string literals: the gate rows of the plan check them.
+import { pluginPolicy } from "../../../shared/scripts/state.mjs";
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -7,11 +8,11 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
-  cleanupAll, makeProject, writePlan, writeReview, init, next, run, writeResult, readLogEntries, readMetaFile, writeMetaFile,
-  readReportFile, entry, seedRun, writeLog, gitInit, git, gitEnv, commitFiles, gitAvailable,
-  ruleTail,
+  cleanupAll, init, next, run, writeResult, readLogEntries, readMetaFile, writeMetaFile, readReportFile,
+  entry, seedRun, writeLog, gitInit, git, gitEnv, commitFiles, gitAvailable, ruleTail,
 } from "../../../shared/test/helpers.mjs";
 import { buildPlan, pendingEntry, headSha, gateCheck } from "./phase-helpers.mjs";
+import { makeProject, writePlan, writeReview } from "./fixture.mjs";
 
 after(cleanupAll);
 
@@ -283,7 +284,7 @@ test("commit evidence honours a custom exclude when another churn key is invalid
 
 // ---- phase 2 fixtures -------------------------------------------------------
 
-const POLICY = JSON.parse(fs.readFileSync(path.join(REPO, "skills/10x-pipeline/policy.json"), "utf8"));
+const POLICY = pluginPolicy();
 const fill = (text, id = "demo") => text.replace(/\{id\}/g, id).trim();
 const PLAIN_IMPLEMENT = `${fill(POLICY.prompts.implement)}\n\n${ruleTail(POLICY.prompts.suffix)}`;
 const PLAIN_REVIEW = fill(POLICY.prompts["impl-review"][0]);

@@ -1,3 +1,4 @@
+import { ruleProblems } from "../../../shared/test/rule-form.mjs";
 // Rule-form check (ADR-004): every behavior rule is one line,
 // **GIVEN** ... **WHEN** ... **THEN** ... with exactly one bold RFC 2119 keyword.
 import test, { after } from "node:test";
@@ -6,8 +7,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { TYPES } from "../../../tools/commit-lint.mjs";
-import { cleanupAll, init, makeProject, next, planText, writeResult, writeReview } from "../../../shared/test/helpers.mjs";
+import { cleanupAll, init, next, writeResult } from "../../../shared/test/helpers.mjs";
 import { pluginPolicy } from "../../../shared/scripts/state.mjs";
+import { makeProject, planText, writeReview } from "./fixture.mjs";
 
 after(() => cleanupAll());
 
@@ -16,28 +18,6 @@ const REPO = path.resolve(SKILL_DIR, "../..");
 
 const BOLD_KEYWORD = /\*\*(MUST NOT|MUST|SHOULD NOT|SHOULD|MAY)\*\*/g;
 const BARE_BANNED = /\b(SHALL|REQUIRED|RECOMMENDED|OPTIONAL)\b/;
-const BARE_KEYWORD = /\b(MUST|SHOULD|MAY|SHALL|REQUIRED|RECOMMENDED|OPTIONAL)\b/;
-
-// Returns a list of problems for one rule line. Empty when the line is valid.
-export function ruleProblems(line) {
-  const problems = [];
-  const given = line.indexOf("**GIVEN**");
-  const when = line.indexOf("**WHEN**");
-  const then = line.indexOf("**THEN**");
-  if (given < 0) problems.push("missing **GIVEN**");
-  if (when < 0) problems.push("missing **WHEN**");
-  if (then < 0) problems.push("missing **THEN**");
-  if (given >= 0 && when >= 0 && then >= 0 && !(given < when && when < then)) {
-    problems.push("GIVEN, WHEN, THEN out of order");
-  }
-  const keywords = [...line.matchAll(BOLD_KEYWORD)];
-  if (keywords.length === 0) problems.push("no bold keyword");
-  if (keywords.length > 1) problems.push(`${keywords.length} bold keywords, expected 1`);
-  if (keywords.length === 1 && then >= 0 && keywords[0].index < then) problems.push("keyword before THEN");
-  const bare = line.replace(/\*\*[^*]+\*\*/g, " ").match(BARE_KEYWORD);
-  if (bare) problems.push(`unbolded keyword ${bare[1]}`);
-  return problems;
-}
 
 // Prose lines (no **GIVEN**) carry no bold keyword and no banned upper-case keyword.
 function proseProblems(line) {
@@ -102,16 +82,17 @@ test("prose checker rejects stray keywords", () => {
   assert.deepEqual(proseProblems("The RESULT line says signals is optional."), []);
 });
 
-test("policy.json prompts of both skills follow the rule form", () => {
-  // The plugin policy: skills/10x-pipeline/policy.json merged with skills/openspec-pipeline/policy.json.
+test("policy.json prompts of every installed skill follow the rule form", () => {
   const policy = pluginPolicy();
   // A prompt is a string or an array of strings; a part may be a @prompts/<file>.md reference (the files are checked below).
   const lines = Object.values(policy.prompts).flatMap((s) => (Array.isArray(s) ? s : [s]).flatMap((part) => String(part).split("\n")));
   assert.deepEqual(lineProblems(lines, { strict: true }), []);
 });
 
-test("skills/10x-pipeline/prompts/*.md and skills/openspec-pipeline/prompts/*.md follow the rule form", () => {
-  for (const dir of [path.join(SKILL_DIR, "prompts"), path.join(SKILL_DIR, "../openspec-pipeline/prompts")]) {
+test("shared/prompts/*.md and skills/*/prompts/*.md follow the rule form", () => {
+  const dirs = fs.globSync(["shared/prompts", "skills/*/prompts"], { cwd: REPO }).map((dir) => path.join(REPO, dir));
+  assert.ok(dirs.includes(path.join(REPO, "shared/prompts")) && dirs.includes(path.join(SKILL_DIR, "prompts")));
+  for (const dir of dirs) {
     const files = fs.readdirSync(dir).filter((f) => f.endsWith(".md") && f !== "README.md");
     assert.ok(files.length > 0, `no prompt files found in ${dir}`);
     for (const f of files) {
@@ -124,9 +105,9 @@ test("skills/10x-pipeline/prompts/*.md and skills/openspec-pipeline/prompts/*.md
 test("skills/*/rules/*.md and skills/*/rules/steps/*.md follow the rule form (ADR-023)", () => {
   const skills = path.join(REPO, "skills");
   const found = [];
-  for (const skill of fs.readdirSync(skills)) {
+  for (const skill of ["shared", ...fs.readdirSync(skills).map(name => `skills/${name}`)]) {
     for (const sub of ["rules", "rules/steps"]) {
-      const dir = path.join(skills, skill, sub);
+      const dir = path.join(REPO, skill, sub);
       if (!fs.existsSync(dir)) continue;
       for (const f of fs.readdirSync(dir).filter((name) => name.endsWith(".md") && name !== "README.md")) {
         found.push(`${skill}/${sub}/${f}`);
@@ -135,13 +116,13 @@ test("skills/*/rules/*.md and skills/*/rules/steps/*.md follow the rule form (AD
       }
     }
   }
-  for (const f of ["10x-pipeline/rules/top.md", "10x-pipeline/rules/steps/research.md", "openspec-pipeline/rules/chain.md"]) {
+  for (const f of ["shared/rules/top.md", "skills/10x-pipeline/rules/steps/research.md", ...fs.globSync("skills/*/rules/chain.md", { cwd: REPO })]) {
     assert.ok(found.includes(f), `the scan reaches ${f}`);
   }
 });
 
 test("top.md carries the focused development test rule once", () => {
-  const lines = fs.readFileSync(path.join(SKILL_DIR, "rules/top.md"), "utf8").split("\n");
+  const lines = fs.readFileSync(path.resolve(import.meta.dirname, "../../../shared/rules/top.md"), "utf8").split("\n");
   const rules = lines.filter((line) => line.includes("**GIVEN**") && line.includes("run development tests"));
   assert.equal(rules.length, 1);
   const [rule] = rules;
@@ -176,7 +157,7 @@ test("ADR rule lines follow the rule form", () => {
 });
 
 test("both review templates carry the apply-fixes rules", () => {
-  const POLICY = JSON.parse(fs.readFileSync(path.join(SKILL_DIR, "policy.json"), "utf8"));
+  const POLICY = pluginPolicy();
   const flat = (v) => (Array.isArray(v) ? v : [v]);
   assert.ok(flat(POLICY.prompts["plan-review"]).includes("@prompts/plan-review-apply.md"));
   for (const k of ["impl-review", "impl-review-warn"]) assert.ok(flat(POLICY.prompts[k]).includes("@prompts/impl-review-apply.md"), k);
@@ -184,7 +165,7 @@ test("both review templates carry the apply-fixes rules", () => {
 });
 
 test("both confirm templates carry their apply-fixes rules", () => {
-  const POLICY = JSON.parse(fs.readFileSync(path.join(SKILL_DIR, "policy.json"), "utf8"));
+  const POLICY = pluginPolicy();
   const flat = (v) => (Array.isArray(v) ? v : [v]);
   assert.ok(flat(POLICY.prompts["plan-review-confirm"]).includes("@prompts/plan-review-apply.md"));
   assert.ok(flat(POLICY.prompts["plan-review-confirm"]).includes("@prompts/plan-review-confirm.md"));
@@ -199,7 +180,7 @@ const COMMIT_RULE = "- **GIVEN** a phase changed files outside `context/changes/
 const parts = (v) => (Array.isArray(v) ? v : [v]).flatMap((part) => String(part).split("\n"));
 
 test("implement, implement-segment and implement-retry carry the commit rule once", () => {
-  const policy = JSON.parse(fs.readFileSync(path.join(SKILL_DIR, "policy.json"), "utf8"));
+  const policy = pluginPolicy();
   assert.equal(typeof policy.prompts.implement, "string", "implement stays a string");
   for (const k of ["implement", "implement-segment", "implement-retry"]) {
     assert.equal(parts(policy.prompts[k]).filter((l) => l === COMMIT_RULE).length, 1, k);
@@ -213,20 +194,8 @@ test("the types of the commit rule are Conventional Commits types without chore"
   assert.ok(listed.slice(0, 6).every((t) => TYPES.includes(t) && t !== "chore"));
 });
 
-test("os-apply.md commits the code by type, never chore, and no longer bans commits", () => {
-  const text = fs.readFileSync(path.join(SKILL_DIR, "../openspec-pipeline/prompts/os-apply.md"), "utf8");
-  const rule = text.split("\n").filter((l) => l.includes("**GIVEN**") && l.includes("Conventional Commits subject"));
-  assert.equal(rule.length, 1);
-  assert.match(rule[0], /`feat`, `fix`, `refactor`, `perf`, `test` or `docs`, never `chore`/);
-  assert.match(rule[0], /stage those files one by one by name/);
-  assert.match(rule[0], /leave every file under `openspec\/changes\/\{id\}\/` unstaged/);
-  assert.deepEqual(ruleProblems(rule[0]), []);
-  assert.doesNotMatch(text, /\*\*MUST NOT\*\* commit/);
-  assert.ok(text.split("\n").some((l) => l.includes("**GIVEN**") && l.includes("**MUST NOT** stash")));
-});
-
 test("the suffix no longer reads as a ban on commits", () => {
-  const policy = JSON.parse(fs.readFileSync(path.join(SKILL_DIR, "policy.json"), "utf8"));
+  const policy = pluginPolicy();
   assert.doesNotMatch(policy.prompts.suffix, /Do not commit unless/);
   assert.match(policy.prompts.suffix, /Commit only where the skill or a rule of this prompt tells you to\./);
 });
@@ -243,3 +212,5 @@ test("the router's implement prompt holds the commit rule once, before the RESUL
   assert.equal(lines.filter((l) => l === rule).length, 1);
   assert.ok(lines.indexOf(rule) < lines.findIndex((l) => l.startsWith("RESULT:")));
 });
+
+export { ruleProblems };
