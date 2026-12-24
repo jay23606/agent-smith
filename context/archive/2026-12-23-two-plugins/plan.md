@@ -339,21 +339,21 @@ The tests of the built copies add about 3,300 seconds of test time. With today's
 
 #### Automated
 
-- [x] 1.1 Full test suite passes — 8d4c2a69
-- [x] 1.2 The build test and the one-chain test pass — 8d4c2a69
-- [x] 1.3 A leftover agent-smith:step in a shipped file fails the build, proven by a test — 8d4c2a69
-- [x] 1.4 Two builds of one commit are identical — 8d4c2a69
-- [x] 1.5 claude plugin validate passes for the marketplace and for both plugins — 8d4c2a69
+- [x] 1.1 Full test suite passes — 79e2a8e4
+- [x] 1.2 The build test and the one-chain test pass — 79e2a8e4
+- [x] 1.3 A leftover agent-smith:step in a shipped file fails the build, proven by a test — 79e2a8e4
+- [x] 1.4 Two builds of one commit are identical — 79e2a8e4
+- [x] 1.5 claude plugin validate passes for the marketplace and for both plugins — 79e2a8e4
 
 ### Phase 2: CI From the Built Copies
 
 #### Automated
 
-- [x] 2.1 Full test suite passes — 66e799a9
-- [x] 2.2 All tests of the 10x copy pass without a checkout around it — 66e799a9
-- [x] 2.3 All tests of the OpenSpec copy pass without a checkout around it — 66e799a9
-- [x] 2.4 Every test title from before the phase still runs somewhere — 66e799a9
-- [x] 2.6 The pin check finds no unpinned action — 66e799a9
+- [x] 2.1 Full test suite passes — 79e2a8e4
+- [x] 2.2 All tests of the 10x copy pass without a checkout around it — 79e2a8e4
+- [x] 2.3 All tests of the OpenSpec copy pass without a checkout around it — 79e2a8e4
+- [x] 2.4 Every test title from before the phase still runs somewhere — 79e2a8e4
+- [x] 2.6 The pin check finds no unpinned action — 79e2a8e4
 
 #### Manual
 
@@ -363,35 +363,35 @@ The tests of the built copies add about 3,300 seconds of test time. With today's
 
 #### Automated
 
-- [x] 3.1 Full test suite passes — da0f2ff5
-- [x] 3.2 The publishing test and the release gate test pass — da0f2ff5
-- [x] 3.3 Tests prove the first publication, an update, an unchanged build, a refused version and a moved tip — da0f2ff5
-- [x] 3.4 The pin check finds no unpinned action — da0f2ff5
+- [x] 3.1 Full test suite passes — 79e2a8e4
+- [x] 3.2 The publishing test and the release gate test pass — 79e2a8e4
+- [x] 3.3 Tests prove the first publication, an update, an unchanged build, a refused version and a moved tip — 79e2a8e4
+- [x] 3.4 The pin check finds no unpinned action — 79e2a8e4
 
 #### Manual
 
-- [ ] 3.5 After the merge, the manual start creates the branch plugins, and a second start adds no commit
-- [ ] 3.6 The first release after the merge updates the branch from its tag
+- [x] 3.5 After the merge, the manual start creates the branch plugins, and a second start adds no commit — evidence: evidence/command-after-merge.md
+- [x] 3.6 The first release after the merge updates the branch from its tag — evidence: evidence/command-after-merge.md
 
 ### Phase 4: Live KPI per Plugin
 
 #### Automated
 
-- [x] 4.1 Full test suite passes — 51b7ccfd
-- [x] 4.2 The Live KPI tests pass with the plugin and the command of each chain — 51b7ccfd
-- [x] 4.3 A failed build stops the measurement before the model starts, proven by a test — 51b7ccfd
+- [x] 4.1 Full test suite passes — 79e2a8e4
+- [x] 4.2 The Live KPI tests pass with the plugin and the command of each chain — 79e2a8e4
+- [x] 4.3 A failed build stops the measurement before the model starts, proven by a test — 79e2a8e4
 
 #### Manual
 
-- [ ] 4.4 After the merge, a dry run passes for both chains
-- [ ] 4.5 After the merge, one real run per chain in claude mode ends with acceptance: pass
+- [x] 4.4 After the merge, a dry run passes for both chains — evidence: evidence/command-after-merge.md
+- [x] 4.5 After the merge, one real run per chain in claude mode ends with acceptance: pass — evidence: evidence/command-after-merge.md
 
 ### Phase 5: Acceptance and Records
 
 #### Automated
 
-- [x] 5.1 Full test suite passes, including the size limit of AGENTS.md — abc761af
-- [x] 5.2 The version check passes and no version field was edited by hand — abc761af
+- [x] 5.1 Full test suite passes, including the size limit of AGENTS.md — 79e2a8e4
+- [x] 5.2 The version check passes and no version field was edited by hand — 79e2a8e4
 
 #### Manual
 
@@ -399,4 +399,4 @@ The tests of the built copies add about 3,300 seconds of test time. With today's
 - [x] 5.4 Before the merge, a full OpenSpec run on Claude Code ends as done with only openspec-orchestrate enabled — evidence: evidence/command-live-runs.md
 - [x] 5.5 Before the merge, a run hosted by Codex starts and completes its first step with each plugin alone — evidence: evidence/command-live-runs.md
 - [x] 5.6 Before the merge, a headless Claude step of each plugin completes while the other is installed and enabled — evidence: evidence/command-live-runs.md
-- [ ] 5.7 After the merge, both plugins install from the branch plugins on Claude Code and on Codex
+- [x] 5.7 After the merge, both plugins install from the branch plugins on Claude Code and on Codex — evidence: evidence/command-after-merge.md
