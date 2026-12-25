@@ -140,3 +140,20 @@ for (const { id: chain } of chains) {
     }
   });
 }
+
+test("headless Claude accepts Claude Code 2.1.304 and later", () => {
+  for (const claudeCodeVersion of ["2.1.304", "2.1.311", "2.2.0", "3.0.0"]) {
+    const w = fixture("10x", {}, { claudeCodeVersion });
+    const result = w.execute();
+    assert.equal(result.completed, true, `${claudeCodeVersion}: ${result.reason}`);
+    assert.equal(result.launched, true, claudeCodeVersion);
+  }
+  for (const claudeCodeVersion of ["2.1.303", "2.0.999", "2.1", "2.1.304-beta", "v2.1.304"]) {
+    const w = fixture("10x", {}, { claudeCodeVersion });
+    const refused = w.execute();
+    assert.equal(refused.completed, false, claudeCodeVersion);
+    assert.match(refused.reason, /Claude Code "/, claudeCodeVersion);
+    assert.ok(refused.reason.includes(JSON.stringify(claudeCodeVersion)), refused.reason);
+    assert.match(refused.reason, /version 2\.1\.304 or later is required/);
+  }
+});
