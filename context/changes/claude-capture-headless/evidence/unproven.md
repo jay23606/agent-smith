@@ -1,0 +1,1 @@
+- 2.3 — needs a paid live `claude -p` pipeline run through the launcher; change.md and the plan require asking the owner first, no approval is recorded, and the launcher tests use a fake `claude`, so no existing test or command proves live headless capture or `compare` on its figures
