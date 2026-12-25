@@ -26,6 +26,8 @@ const denied = reason => ({ hookSpecificOutput: { hookEventName: "PreToolUse", p
 function capabilityProbe(required, scorer) {
   const scratch = fs.mkdtempSync(path.join(required.paths.change, ".agent-smith-probe-"));
   try {
+    // A cancelled preflight keeps the lock and so this folder; git then ignores the folder and everything in it.
+    fs.writeFileSync(path.join(scratch, ".gitignore"), "*\n", { flag: "wx" });
     const token = randomUUID();
     const file = path.join(scratch, "write.txt");
     const check = path.join(scratch, "probe.mjs");
