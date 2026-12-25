@@ -237,6 +237,27 @@ test("a MERGED or CLOSED pull request creates nothing, and the push happens", { 
   }
 });
 
+test("fork pull requests with the run branch name are ignored and the run creates its own", { skip }, () => {
+  const fork = "https://github.com/fork/demo/pull/9";
+  for (const state of ["OPEN", "CLOSED", "MERGED"]) {
+    const w = world();
+    setAnswers(w, { "pr-list": { out: JSON.stringify([{ number: 9, url: fork, state, isCrossRepository: true }]) } });
+    const res = runScript(w);
+    assert.equal(res.json.pushed, true, res.stdout);
+    assert.equal(remoteRef(w), head(w));
+    assert.deepEqual(res.json.pr, { action: "created", url: PR_URL, state: "OPEN", reason: null }, state);
+    assert.equal(ghCalls(w).filter((a) => a[1] === "create").length, 1, state);
+  }
+  const w = world();
+  setAnswers(w, { "pr-list": { out: JSON.stringify([
+    { number: 9, url: fork, state: "OPEN", isCrossRepository: true },
+    { number: 7, url: PR_URL, state: "OPEN", isCrossRepository: false },
+  ]) } });
+  const res = runScript(w);
+  assert.deepEqual(res.json.pr, { action: "existing", url: PR_URL, state: "OPEN", reason: null });
+  assert.equal(ghCalls(w).filter((a) => a[1] === "create").length, 0);
+});
+
 test("gh missing gives pushed: true and a pull request skip with the manual command", { skip }, () => {
   const w = world({ withGh: false });
   const res = runScript(w, ["demo"], { onlyBin: true });
