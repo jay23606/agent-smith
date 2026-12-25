@@ -189,25 +189,25 @@ Describe the new layout and record the decision.
 
 #### Automated
 
-- [x] 1.1 The full suite passes after the move — b2d3ca8a
-- [x] 1.2 No new skipped test compared with the baseline commit — b2d3ca8a
-- [x] 1.3 Git pairs every moved script with its old path — b2d3ca8a
-- [x] 1.4 The smoke check returns a step for both chains through `shared/scripts/route.mjs` — b2d3ca8a
-- [x] 1.5 The old `claude-capture.mjs` path prints the supported version and exits 0 — b2d3ca8a
+- [x] 1.1 The full suite passes after the move — a5d2ba95
+- [x] 1.2 No new skipped test compared with the baseline commit — a5d2ba95
+- [x] 1.3 Git pairs every moved script with its old path — a5d2ba95
+- [x] 1.4 The smoke check returns a step for both chains through `shared/scripts/route.mjs` — a5d2ba95
+- [x] 1.5 The old `claude-capture.mjs` path prints the supported version and exits 0 — a5d2ba95
 
 #### Manual
 
-- [ ] 1.6 A `--plugin-dir` session runs one step of each chain without a hook error
+- [x] 1.6 A `--plugin-dir` session runs one step of each chain without a hook error — evidence: evidence/command-1.6-2.4-2.5-after-merge.md
 
 ### Phase 2: Docs and ADR
 
 #### Automated
 
-- [x] 2.1 The document guards pass — a0065459
-- [x] 2.2 No current document gives an old script path, except where it describes the forwarders — a0065459
-- [x] 2.3 Commit subjects pass the lint and hold no `feat` or `fix` — a0065459
+- [x] 2.1 The document guards pass — a5d2ba95
+- [x] 2.2 No current document gives an old script path, except where it describes the forwarders — a5d2ba95
+- [x] 2.3 Commit subjects pass the lint and hold no `feat` or `fix` — a5d2ba95
 
 #### Manual
 
-- [ ] 2.4 CI is green on the pull request, including all six test shards
-- [ ] 2.5 The first scheduled Live KPI run after the merge is green
+- [x] 2.4 CI is green on the pull request, including all six test shards — evidence: evidence/command-1.6-2.4-2.5-after-merge.md
+- [x] 2.5 The first scheduled Live KPI run after the merge is green — evidence: evidence/command-1.6-2.4-2.5-after-merge.md
