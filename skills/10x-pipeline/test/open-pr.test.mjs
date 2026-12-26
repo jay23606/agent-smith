@@ -48,7 +48,7 @@ test("create: the branch lands on the bare remote and gh pr create gets --repo, 
   assert.deepEqual(res.json.pr, { action: "created", url: PR_URL, state: "OPEN", reason: null });
   assert.equal(remoteRef(w), head(w));
   const [list, create] = ghCalls(w);
-  assert.deepEqual(list, ["pr", "list", "--repo", "acme/demo", "--head", "agent-smith/demo", "--state", "all", "--json", "number,url,state"]);
+  assert.deepEqual(list, ["pr", "list", "--repo", "acme/demo", "--head", "agent-smith/demo", "--state", "all", "--json", "number,url,state,isCrossRepository"]);
   assert.equal(create.length, 12);
   assert.deepEqual(create.slice(0, 11), ["pr", "create", "--repo", "acme/demo", "--head", "agent-smith/demo", "--base", "main", "--title", "chore(demo): Demo title", "--body-file"]);
   assert.equal(ghCalls(w).length, 2);
@@ -235,6 +235,27 @@ test("a MERGED or CLOSED pull request creates nothing, and the push happens", { 
     assert.equal(ghCalls(w).length, 1, state);
     assert.equal(res.json.manual, null);
   }
+});
+
+test("fork pull requests with the run branch name are ignored and the run creates its own", { skip }, () => {
+  const fork = "https://github.com/fork/demo/pull/9";
+  for (const state of ["OPEN", "CLOSED", "MERGED"]) {
+    const w = world();
+    setAnswers(w, { "pr-list": { out: JSON.stringify([{ number: 9, url: fork, state, isCrossRepository: true }]) } });
+    const res = runScript(w);
+    assert.equal(res.json.pushed, true, res.stdout);
+    assert.equal(remoteRef(w), head(w));
+    assert.deepEqual(res.json.pr, { action: "created", url: PR_URL, state: "OPEN", reason: null }, state);
+    assert.equal(ghCalls(w).filter((a) => a[1] === "create").length, 1, state);
+  }
+  const w = world();
+  setAnswers(w, { "pr-list": { out: JSON.stringify([
+    { number: 9, url: fork, state: "OPEN", isCrossRepository: true },
+    { number: 7, url: PR_URL, state: "OPEN", isCrossRepository: false },
+  ]) } });
+  const res = runScript(w);
+  assert.deepEqual(res.json.pr, { action: "existing", url: PR_URL, state: "OPEN", reason: null });
+  assert.equal(ghCalls(w).filter((a) => a[1] === "create").length, 0);
 });
 
 test("gh missing gives pushed: true and a pull request skip with the manual command", { skip }, () => {
@@ -628,9 +649,9 @@ test("run PR title: the highest-ranked type of the run commits, bookkeeping only
   assert.equal(ghCalls(w).find((a) => a[1] === "create")[9], "fix(demo): Demo title");
 });
 
-test("run PR title: if git log fails the title is the untyped titleFor result", { skip }, () => {
+test("run PR title: if the git log of the subjects fails the title is the untyped titleFor result", { skip }, () => {
   const w = world();
-  fs.writeFileSync(path.join(w.bin, "git"), `#!/bin/sh\ncase "$1" in log) exit 1;; esac\nexec "${REAL_GIT}" "$@"\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(w.bin, "git"), `#!/bin/sh\ncase "$1 $2" in "log --format=%s") exit 1;; esac\nexec "${REAL_GIT}" "$@"\n`, { mode: 0o755 });
   const res = runScript(w);
   assert.equal(res.json.pr.action, "created", res.stdout);
   assert.equal(ghCalls(w).find((a) => a[1] === "create")[9], "Demo title");
