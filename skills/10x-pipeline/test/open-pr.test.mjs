@@ -48,7 +48,7 @@ test("create: the branch lands on the bare remote and gh pr create gets --repo, 
   assert.deepEqual(res.json.pr, { action: "created", url: PR_URL, state: "OPEN", reason: null });
   assert.equal(remoteRef(w), head(w));
   const [list, create] = ghCalls(w);
-  assert.deepEqual(list, ["pr", "list", "--repo", "acme/demo", "--head", "agent-smith/demo", "--state", "all", "--json", "number,url,state"]);
+  assert.deepEqual(list, ["pr", "list", "--repo", "acme/demo", "--head", "agent-smith/demo", "--state", "all", "--json", "number,url,state,isCrossRepository"]);
   assert.equal(create.length, 12);
   assert.deepEqual(create.slice(0, 11), ["pr", "create", "--repo", "acme/demo", "--head", "agent-smith/demo", "--base", "main", "--title", "chore(demo): Demo title", "--body-file"]);
   assert.equal(ghCalls(w).length, 2);
