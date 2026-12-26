@@ -10,7 +10,7 @@ import { validateAction, readResult, sanitizedTail } from "./runner-dispatch.mjs
 import { digest, guardRevision, pluginRoot } from "./claude-hook.mjs";
 import { pluginIdentity } from "./plugin-identity.mjs";
 import { PERMISSION_PROBE } from "./permission-probe.mjs";
-import { unavailableEvidence } from "./usage.mjs";
+import { claudeVersionAtLeast, unavailableEvidence } from "./usage.mjs";
 import { removeTree } from "./remove-tree.mjs";
 
 const limit = 8 * 1024 * 1024;
@@ -25,13 +25,6 @@ const denied = reason => ({ hookSpecificOutput: { hookEventName: "PreToolUse", p
 // The oldest Claude Code with the stream-json controls and guard events this runner needs. Later releases pass
 // the capability probes below; a release that breaks one of them still fails closed.
 const CLAUDE_MIN_VERSION = "2.1.304";
-function claudeVersionAtLeast(version, minimum) {
-  if (typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version)) return false;
-  const have = version.split(".").map(Number);
-  const floor = minimum.split(".").map(Number);
-  for (let i = 0; i < 3; i++) if (have[i] !== floor[i]) return have[i] > floor[i];
-  return true;
-}
 
 function capabilityProbe(required, scorer) {
   const scratch = fs.mkdtempSync(path.join(required.paths.change, ".agent-smith-probe-"));
