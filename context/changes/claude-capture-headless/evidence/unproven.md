@@ -1,0 +1,1 @@
+- 2.3 — the approved live `claude -p` pipeline finished on Claude Code 2.1.352, but all four steps recorded `unavailable` `claude-native` figures with `incomplete-capture`, and `compare` reported `usage-incomplete`; the native collector refuses a `completed` step that ends with a `SubagentHandback` call and no closing text (evidence/live-headless-run.md)

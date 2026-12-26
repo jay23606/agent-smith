@@ -74,7 +74,7 @@ async function handle(message) {
       } else if (mode.earlyLeaf) hook("SubagentStart", { agent_type: `${pluginName}:step`, agent_id: "unowned" });
     }
     send({ type: "control_response", response: { subtype: "success", request_id: message.request_id, response: init ? {
-      hooks_applied: !mode.disabledHooks, agents: [{ name: agent }], claude_code_version: "2.1.311",
+      hooks_applied: !mode.disabledHooks, agents: [{ name: agent }], claude_code_version: mode.claudeCodeVersion ?? "2.1.311",
       models: [{ value: arg("--model"), resolvedModel: arg("--model") }],
     } : { agents: [{ agentType: agent, path: mode.foreignAgent ? path.join(fixture, "mode.json") : agentPath }],
       skills: { skillFrontmatter: mode.missingSkill ? [] : [{ name: skill, path: path.join(fixture, "SKILL.md") }] } } } });
