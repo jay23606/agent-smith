@@ -443,13 +443,15 @@ export function buildBody(id, reportText, reportFile) {
 }
 
 function openPullRequest(opts, branch, base, repo, ref) {
-  const list = runGh(["pr", "list", "--repo", repo, "--head", branch, "--state", "all", "--json", "number,url,state"], opts.timeoutMs);
+  const list = runGh(["pr", "list", "--repo", repo, "--head", branch, "--state", "all", "--json", "number,url,state,isCrossRepository"], opts.timeoutMs);
   if (list.status !== 0 || list.missing || list.timedOut) return prSkip(ghFailure(list, "gh pr list"));
-  let prs = null;
-  try { prs = JSON.parse(list.stdout); } catch { /* prs stays null */ }
-  if (!Array.isArray(prs) || prs.some((p) => !p || typeof p.url !== "string" || typeof p.state !== "string")) {
+  let parsed = null;
+  try { parsed = JSON.parse(list.stdout); } catch { /* parsed stays null */ }
+  if (!Array.isArray(parsed) || parsed.some((p) => !p || typeof p.url !== "string" || typeof p.state !== "string")) {
     return prSkip("unexpected gh output");
   }
+  // `gh pr list --head` matches the branch name only, so pull requests from forks with the same branch name come back too.
+  const prs = parsed.filter((p) => p.isCrossRepository !== true);
   const open = prs.find((p) => p.state === "OPEN");
   if (open) return { action: "existing", url: open.url, state: "OPEN", reason: null };
   if (prs.length > 0) {

@@ -47,7 +47,7 @@ The owner decided (review finding F1) to keep the `isolation.require: false` opt
 
    With the guard satisfied and a nonempty status, the script records leftovers as `chore(<change-id>): final run state` with `git add -A`, hooks and signing. A failed commit unstages the paths its own add staged. An entry staged before the script ran stays staged if its working copy was unchanged. The script still attempts to push the existing commits.
 4. Push: `git push <remote> refs/heads/<branch>:refs/heads/<branch>`, no force.
-5. Pull request: `gh pr list --repo <owner>/<repo> --head <branch> --state all`. An open one is left as the push updated it; a merged or closed one creates nothing; none gives `gh pr create --repo <owner>/<repo> --head <branch> --base <base>`, titled as Amendment 1 says and with the report header as its body. `<owner>/<repo>` comes from the remote url, so `gh` never picks a repository by itself.
+5. Pull request: `gh pr list --repo <owner>/<repo> --head <branch> --state all`, without the pull requests from forks, because the lookup matches the branch name only ([issue 355](https://github.com/xycu/agent-smith/issues/355)). An open one is left as the push updated it; a merged or closed one creates nothing; none gives `gh pr create --repo <owner>/<repo> --head <branch> --base <base>`, titled as Amendment 1 says and with the report header as its body. `<owner>/<repo>` comes from the remote url, so `gh` never picks a repository by itself.
 
 The PR comment step now runs from the run root and names the pull request with `--pr <url>`, because a branch pushed without upstream config may not be found by `gh pr view` of the current branch.
 
