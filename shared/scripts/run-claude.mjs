@@ -22,8 +22,8 @@ const permissionModes = new Set(["default", "manual", "acceptEdits", "auto", "do
 const terminalErrors = new Set(["error_during_execution", "error_max_turns", "error_max_budget_usd", "error_max_structured_output_retries"]);
 const otherLaunch = new Set(["SendMessage", "Monitor", "CronCreate", "ScheduleWakeup", "RemoteTrigger", "Workflow", "EnterWorktree", "PowerShell"]);
 const denied = reason => ({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } });
-// The oldest Claude Code with the stream-json controls and guard events this runner needs. Later releases pass
-// the capability probes below; a release that breaks one of them still fails closed.
+// The oldest Claude Code with the stream-json controls and guard events this runner needs. Later releases must
+// pass the capability probes below; one that fails any of them is refused.
 const CLAUDE_MIN_VERSION = "2.1.304";
 
 function capabilityProbe(required, scorer) {

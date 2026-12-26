@@ -153,6 +153,7 @@ test("headless Claude accepts Claude Code 2.1.304 and later", () => {
   for (const claudeCodeVersion of ["2.1.303", "2.0.999", "2.1", "2.1.304-beta", "v2.1.304"]) {
     const w = fixture(chain, {}, { claudeCodeVersion });
     const refused = w.execute();
+    assert.equal(refused.launched, false, claudeCodeVersion);
     assert.equal(refused.completed, false, claudeCodeVersion);
     assert.match(refused.reason, /Claude Code "/, claudeCodeVersion);
     assert.ok(refused.reason.includes(JSON.stringify(claudeCodeVersion)), refused.reason);
