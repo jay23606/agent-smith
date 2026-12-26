@@ -11,11 +11,13 @@ import { fixture, archiveFixture, failingSigner, runner, shell } from "./claude-
 after(cleanupAll);
 
 test("cancelled preflight leaves its probe folder ignored", async () => {
-  const w = fixture("10x");
+  // The probe folder does not depend on the chain. A built plugin holds only one, so take the first.
+  const chain = chains[0].id;
+  const w = fixture(chain);
   const started = path.join(w.dir, "started");
   // A claude that hangs until the runner cancels it, after it has started.
   fs.writeFileSync(path.join(w.dir, "claude"), "#!/bin/sh\n: > " + shell(started) + "\nexec sleep 20\n", { mode: 0o755 });
-  const child = spawn(process.execPath, [runner, w.p.id, "--chain", "10x"], { cwd: w.p.root, env: w.env, stdio: ["pipe", "pipe", "pipe"] });
+  const child = spawn(process.execPath, [runner, w.p.id, "--chain", chain], { cwd: w.p.root, env: w.env, stdio: ["pipe", "pipe", "pipe"] });
   child.stderr.resume();
   let stdout = "";
   child.stdout.on("data", bytes => { stdout += bytes; });
